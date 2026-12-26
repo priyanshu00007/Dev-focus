@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "DevFocus — YouTube Study & Blocker",
+  "version": "4.0.0",
+  "description": "Distraction-free YouTube Study Mode, Allowed-Channels filter, Multi-Slide PDF Lecture Export, Flashcards, Schedule, Focus Sound & Site Blocker.",
+  "permissions": ["storage", "unlimitedStorage", "tabs", "alarms", "notifications"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "DevFocus YouTube Study" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["youtube-study.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
