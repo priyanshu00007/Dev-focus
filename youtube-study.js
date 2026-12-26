@@ -16,7 +16,7 @@
       font-family: system-ui, sans-serif; font-size: 15.5px; font-weight: 600;
       box-shadow: 0 14px 36px rgba(0,0,0,0.28); border: 1px solid #334155;
     }
-    .df-dimmed { opacity: 0.22 !important; filter: grayscale(85%); transition: opacity 0.2s; }
+    .df-dimmed { display: none !important; }
     .df-allowed-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #059669; color: #fff; font-size: 10px; font-weight: 700; vertical-align: middle; }
   `;
 

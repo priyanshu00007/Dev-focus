@@ -10,15 +10,17 @@
     .hdr h1 { margin: 0; font-size: 14.5px; font-weight: 800; color: #38bdf8; }
     .stats-row { display: flex; gap: 6px; font-size: 10.5px; font-weight: 700; }
     .pill-stat { padding: 3px 8px; border-radius: 999px; background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(52,211,153,0.25); }
-    .sec { padding: 11px 16px; border-bottom: 1px solid #1e293b; }
+    .sec { padding: 10px 16px; border-bottom: 1px solid #1e293b; }
+    .goal-bar { height: 5px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .goal-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#38bdf8,#10b981); transition: width 0.3s; }
     .pomo-card { display: flex; align-items: center; justify-content: space-between; background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 9px 13px; }
-    .ring-wrap { position: relative; width: 66px; height: 66px; display: flex; align-items: center; justify-content: center; }
+    .ring-wrap { position: relative; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
     .ring-wrap svg { transform: rotate(-90deg); }
     .ring-txt { position: absolute; text-align: center; }
-    .ring-time { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; display: block; }
-    .ring-mode { font-size: 8.5px; font-weight: 700; color: #34d399; letter-spacing: 0.08em; }
-    .pomo-right { flex: 1; padding-left: 13px; }
-    .presets { display: flex; gap: 5px; margin-bottom: 7px; }
+    .ring-time { font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; display: block; }
+    .ring-mode { font-size: 8px; font-weight: 700; color: #34d399; letter-spacing: 0.08em; }
+    .pomo-right { flex: 1; padding-left: 12px; }
+    .presets { display: flex; gap: 5px; margin-bottom: 6px; }
     .pre-btn { flex: 1; background: #1e293b; color: #94a3b8; border: 1px solid #334155; border-radius: 6px; padding: 4px 0; font-size: 10.5px; font-weight: 700; cursor: pointer; }
     .pre-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
     .pomo-btns { display: flex; gap: 6px; }
@@ -34,10 +36,12 @@
     .input-row { display: flex; gap: 6px; margin-bottom: 6px; }
     .input-row input, input[type="time"] { background: #020617; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; font-size: 11.5px; outline: none; }
     .input-row input { flex: 1; }
-    .chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 60px; overflow-y: auto; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 55px; overflow-y: auto; }
     .chip { display: inline-flex; align-items: center; gap: 4px; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; border-radius: 999px; padding: 2px 8px; font-size: 11px; }
     .chip button { background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 0; font-size: 12px; }
     .btn-green { width: 100%; background: #10b981; color: #052e16; margin-top: 6px; }
+    .btn-lock { width: 100%; background: #7c3aed; color: #fff; margin-bottom: 6px; }
+    .btn-lock.locked { background: #dc2626; }
     .btn-vault { width: 100%; background: #1e293b; color: #38bdf8; border: 1px solid #334155 !important; }
     .sched-times { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #94a3b8; }
   </style>
@@ -45,12 +49,12 @@
 <body>
   <div class="hdr">
     <h1>DevFocus YouTube</h1>
-    <div class="stats-row"><span id="streakEl" class="pill-stat">🔥 0d</span><span id="minsEl" class="pill-stat">⏱ 0m</span></div>
+    <div class="stats-row"><span id="streakEl" class="pill-stat">🔥 0d</span><span id="minsEl" class="pill-stat">⏱ 0/120m</span></div>
   </div>
   <div class="sec">
     <div class="pomo-card">
       <div class="ring-wrap">
-        <svg width="66" height="66"><circle cx="33" cy="33" r="28" stroke="#1e293b" stroke-width="5" fill="none" /><circle id="ringProg" cx="33" cy="33" r="28" stroke="#38bdf8" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="175.9" stroke-dashoffset="0" /></svg>
+        <svg width="64" height="64"><circle cx="32" cy="32" r="27" stroke="#1e293b" stroke-width="5" fill="none" /><circle id="ringProg" cx="32" cy="32" r="27" stroke="#38bdf8" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="169.6" stroke-dashoffset="0" /></svg>
         <div class="ring-txt"><span id="timeEl" class="ring-time">25:00</span><span id="modeEl" class="ring-mode">FOCUS</span></div>
       </div>
       <div class="pomo-right">
@@ -58,9 +62,11 @@
         <div class="pomo-btns"><button id="pomoToggle" class="btn btn-blue">Start</button><button id="pomoReset" class="btn btn-slate">Reset</button></div>
       </div>
     </div>
+    <div class="goal-bar"><div id="goalFill" class="goal-fill"></div></div>
   </div>
   <div class="sec">
-    <label class="switch-row"><span>YouTube Study Mode (Hide Title/Desc/Recs)</span><span class="sw"><input type="checkbox" id="ytStudyChk" /><span class="slider"></span></span></label>
+    <button id="tabLockBtn" class="btn btn-lock">Lock Current Tab (Prevent Tab Switch)</button>
+    <label class="switch-row"><span>YouTube Study Mode (No Title/Desc/Recs)</span><span class="sw"><input type="checkbox" id="ytStudyChk" /><span class="slider"></span></span></label>
     <label class="switch-row"><span>Only Allow Listed Channels</span><span class="sw"><input type="checkbox" id="wlChk" /><span class="slider"></span></span></label>
     <div class="input-row"><input type="text" id="chInput" placeholder="Add channel (e.g. Fireship)" /><button id="addChBtn" class="btn btn-blue" style="flex:0;">Add</button></div>
     <div id="chChips" class="chips"></div>

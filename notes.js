@@ -55,7 +55,7 @@ function render(q = "") {
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([`# ${it.title}\n\n${it.note}`], { type: "text/markdown" }));
       a.download = it.title.replace(/[^a-z0-9-_]+/gi, "_").slice(0, 50) + ".md"; a.click();
     };
-    c.querySelector(".del").onclick = () => chrome.storage.local.remove(["yt_note_" + it.vid, "yt_meta_" + it.vid, "yt_snaps_" + it.vid], load);
+    c.querySelector(".del").onclick = () => if (confirm("Delete notes for this video?")) chrome.storage.local.remove(["yt_note_" + it.vid, "yt_meta_" + it.vid, "yt_snaps_" + it.vid], load);
     listEl.appendChild(c);
   });
 }

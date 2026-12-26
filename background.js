@@ -1,7 +1,8 @@
 const DEFAULTS = {
-  studyMode: true, channelWhitelistEnabled: false, allowedChannels: [],
+  studyMode: true, channelWhitelistEnabled: false, allowedChannels: [], strictSearchHide: true,
   focusBlockEnabled: true, blockedSites: ["instagram.com", "x.com", "twitter.com", "reddit.com", "facebook.com"],
   scheduleEnabled: false, schedStart: "09:00", schedEnd: "18:00",
+  tabLockEnabled: false, lockedTabId: null, dailyGoalMins: 120,
   focusMins: 25, breakMins: 5, pomoRunning: false, pomoMode: "focus", pomoEndTime: 0,
   pomoRemainingMs: 25 * 60 * 1000, sessionsToday: 0, focusMinutesToday: 0,
   streakDays: 0, lastSessionDate: new Date().toDateString()
@@ -18,20 +19,16 @@ chrome.runtime.onInstalled.addListener(() => {
 
 function inSchedule(start, end) {
   const toMin = (t) => { const [h, m] = String(t || "00:00").split(":").map(Number); return h * 60 + m; };
-  const now = new Date();
-  const cur = now.getHours() * 60 + now.getMinutes();
-  const s = toMin(start), e = toMin(end);
+  const now = new Date(), cur = now.getHours() * 60 + now.getMinutes(), s = toMin(start), e = toMin(end);
   return s <= e ? (cur >= s && cur < e) : (cur >= s || cur < e);
 }
 
 function applyScheduleIfActive() {
   chrome.storage.local.get(["scheduleEnabled", "schedStart", "schedEnd", "allowedChannels"], (s) => {
-    if (!s.scheduleEnabled) return;
-    if (inSchedule(s.schedStart, s.schedEnd)) {
-      const patch = { studyMode: true, focusBlockEnabled: true };
-      if (Array.isArray(s.allowedChannels) && s.allowedChannels.length) patch.channelWhitelistEnabled = true;
-      chrome.storage.local.set(patch);
-    }
+    if (!s.scheduleEnabled || !inSchedule(s.schedStart, s.schedEnd)) return;
+    const patch = { studyMode: true, focusBlockEnabled: true };
+    if (Array.isArray(s.allowedChannels) && s.allowedChannels.length) patch.channelWhitelistEnabled = true;
+    chrome.storage.local.set(patch);
   });
 }
 
@@ -52,6 +49,45 @@ function checkUrlAndBlock(tabId, url) {
     }
   });
 }
+
+let lastLockNotify = 0;
+function enforceTabLock(activeTabId) {
+  chrome.storage.local.get(["tabLockEnabled", "lockedTabId"], (s) => {
+    if (!s.tabLockEnabled || !s.lockedTabId || activeTabId === s.lockedTabId) return;
+    chrome.tabs.get(activeTabId, (curTab) => {
+      if (chrome.runtime.lastError || !curTab) return;
+      const curUrl = curTab.url || curTab.pendingUrl || "";
+      // Allow opening our own PDF / Notes Vault pages
+      if (curUrl.startsWith(chrome.runtime.getURL(""))) return;
+
+      chrome.tabs.get(s.lockedTabId, (lockedTab) => {
+        if (chrome.runtime.lastError || !lockedTab) {
+          chrome.storage.local.set({ tabLockEnabled: false, lockedTabId: null });
+          return;
+        }
+        chrome.tabs.update(s.lockedTabId, { active: true });
+        chrome.windows.update(lockedTab.windowId, { focused: true });
+        if (Date.now() - lastLockNotify > 4000) {
+          lastLockNotify = Date.now();
+          chrome.notifications.create({
+            type: "basic",
+            iconUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+            title: "Tab Lock Active",
+            message: "Stay on your locked study tab! Unlock it from the DevFocus popup when done."
+          });
+        }
+      });
+    });
+  });
+}
+
+chrome.tabs.onActivated.addListener(({ tabId }) => enforceTabLock(tabId));
+chrome.tabs.onCreated.addListener((tab) => { if (tab && tab.id) enforceTabLock(tab.id); });
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.local.get(["tabLockEnabled", "lockedTabId"], (s) => {
+    if (s.lockedTabId === tabId) chrome.storage.local.set({ tabLockEnabled: false, lockedTabId: null });
+  });
+});
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (info.url) checkUrlAndBlock(tabId, info.url);
@@ -85,6 +121,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return;
   }
   if (msg.type === "CHECK_SCHEDULE") { applyScheduleIfActive(); sendResponse({ ok: true }); return; }
+  if (msg.type === "TOGGLE_TAB_LOCK") {
+    chrome.storage.local.get(["tabLockEnabled"], (s) => {
+      if (s.tabLockEnabled) {
+        chrome.storage.local.set({ tabLockEnabled: false, lockedTabId: null }, () => sendResponse({ locked: false }));
+      } else {
+        chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+          const tid = msg.tabId || (sender.tab && sender.tab.id) || (tab && tab.id);
+          if (!tid) { sendResponse({ locked: false }); return; }
+          chrome.storage.local.set({ tabLockEnabled: true, lockedTabId: tid }, () => sendResponse({ locked: true }));
+        });
+      }
+    });
+    return true;
+  }
   if (msg.type === "POMO_ACTION") {
     chrome.storage.local.get(["pomoRunning", "pomoMode", "pomoEndTime", "pomoRemainingMs", "focusMins", "breakMins"], (s) => {
       const fMin = s.focusMins || 25, bMin = s.breakMins || 5;
